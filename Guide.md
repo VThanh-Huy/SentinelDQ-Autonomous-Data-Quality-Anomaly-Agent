@@ -119,16 +119,16 @@ data-02-dq-agent/
 └── docker-compose.yml
 ```
 
-## 5. Lộ trình triển khai 8 tuần
+## 5. Lộ trình triển khai 
 
-### Giai đoạn 1 (Tuần 1–2): Dựng nền tảng dữ liệu & Profiler an toàn
+### Giai đoạn 1 : Dựng nền tảng dữ liệu & Profiler an toàn
 - [ ] Khởi tạo repository, cấu trúc thư mục và môi trường Docker (`docker-compose` với PostgreSQL + Vector DB).
 - [ ] Dựng kho dữ liệu thử nghiệm (khuyên dùng **DuckDB** hoặc **PostgreSQL** lúc dev local, sau đó kết nối **BigQuery Sandbox** để test `dry_run`).
 - [ ] Tạo bộ dữ liệu doanh nghiệp giả lập (gồm 5–10 bảng có quan hệ với nhau như `orders`, `customers`, `payments`, `fact_revenue`) và chủ động tiêm các lỗi: null, trùng khóa chính, giá trị âm, sai định dạng email/ngày tháng, dữ liệu trễ.
 - [ ] Viết file `semantic_layer.yaml` định nghĩa tên cột viết tắt và công thức chỉ số.
 - [ ] Xây dựng công cụ `Profiler` chỉ xuất metadata và tích hợp **Microsoft Presidio** để phát hiện và ẩn mẫu dữ liệu PII.
 
-### Giai đoạn 2 (Tuần 3–4): Hoàn thiện MVP Agent, HITL & Web Deploy (Đạt mức Cơ bản)
+### Giai đoạn 2 : Hoàn thiện MVP Agent, HITL & Web Deploy (Đạt mức Cơ bản)
 - [ ] Xây dựng đồ thị **LangGraph** gồm 4 nút đầu tiên: `profiler` → `rule_proposer` → `hitl_review` (tạm dừng) → `test_generator`.
 - [ ] Cài đặt lớp **Guardrails** (`sqlglot` kiểm tra AST chỉ cho phép `SELECT`, kiểm tra RBAC theo vai trò, ước lượng chi phí quét).
 - [ ] Xây dựng bộ sinh và chạy test tự động bằng **dbt tests** hoặc **Great Expectations**, lưu lịch sử kết quả vào database.
@@ -136,14 +136,14 @@ data-02-dq-agent/
 - [ ] Xây dựng giao diện **React + Ant Design**: danh sách bảng, màn hình HITL duyệt/sửa rule, trang kết quả chạy test và danh sách cảnh báo.
 - [ ] Đóng gói **Docker** và triển khai bản MVP lên **Google Cloud Run**.
 
-### Giai đoạn 3 (Tuần 5–6): Anomaly ML, Lập lịch & Chẩn đoán nguyên nhân
+### Giai đoạn 3 : Anomaly ML, Lập lịch & Chẩn đoán nguyên nhân
 - [ ] Tích hợp **Airflow** hoặc **Dagster** để tự động hóa lịch chạy bộ kiểm thử theo ngày/giờ và giới hạn tài nguyên.
 - [ ] Xây dựng mô-đun phát hiện bất thường dùng `scikit-learn` (**Z-score** cho chỉ số đơn biến và **Isolation Forest** cho đa biến).
 - [ ] Tích hợp **Vector DB** lưu trữ lịch sử rule đã duyệt/từ chối và các cảnh báo bị Steward gắn nhãn "báo giả" (false positive), bổ sung vào ngữ cảnh truy xuất cho `rule_proposer`.
 - [ ] Viết bộ phân tích **SQL AST** (`sqlglot`) để tự động trích xuất đồ thị **Schema Lineage** giữa các bảng.
 - [ ] Xây dựng **Root-Cause Agent** đọc đồ thị Lineage + số liệu SQL thực tế để sinh báo cáo giải thích nguyên nhân biến động, kèm bài kiểm tra tự động đảm bảo khớp 100% số liệu.
 
-### Giai đoạn 4 (Tuần 7–8): Đánh giá trên Benchmark thực tế & Hoàn thiện Nâng cao
+### Giai đoạn 4 : Đánh giá trên Benchmark thực tế & Hoàn thiện Nâng cao
 - [ ] Chạy thử nghiệm và đo lường mô-đun phát hiện bất thường trên bộ **NAB (Numenta Anomaly Benchmark)**, tính Precision, Recall và F1-score.
 - [ ] Bổ sung tính năng tự động đề xuất ngưỡng tối ưu dựa trên lịch sử cảnh báo và phản hồi của Steward.
 - [ ] Tích hợp kiểm thử đối sánh thực thể / phát hiện bản ghi trùng lặp trên bộ **Febrl/Splink** và đánh giá độ chính xác nhận diện PII trên **Microsoft Presidio**.
