@@ -37,3 +37,19 @@ class BaseWarehouseConnector(ABC):
     @abstractmethod
     def get_max_timestamp(self, table_name: str, column_name: str) -> str | None:
         """Return the maximum timestamp value as an ISO string, or None."""
+
+    @abstractmethod
+    def get_column_basic_stats(self, table_name: str, column_name: str) -> dict[str, int]:
+        """Return total_count, non_null_count, and distinct_count for a column."""
+
+    @abstractmethod
+    def get_numeric_stats(self, table_name: str, column_name: str) -> dict[str, float | None]:
+        """Return min, max, mean, stddev, p05, p50, p95 for a numeric column."""
+
+    @abstractmethod
+    def get_date_stats(self, table_name: str, column_name: str) -> dict[str, str | None]:
+        """Return min and max ISO strings for a date/timestamp column."""
+
+    @abstractmethod
+    def sample_column_values(self, table_name: str, column_name: str, limit: int = 100) -> list[Any]:
+        """Return non-null sample values from a column for local in-memory PII scanning."""

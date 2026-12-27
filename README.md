@@ -70,3 +70,14 @@ Các endpoint tra cứu kho dữ liệu & Semantic Layer:
 - Danh sách bảng kèm metadata & SLA freshness: http://localhost:8000/api/v1/warehouse/tables
 - Schema chi tiết một bảng (ví dụ `orders`): http://localhost:8000/api/v1/warehouse/tables/orders/schema
 - Toàn bộ Semantic Layer YAML (JSON): http://localhost:8000/api/v1/warehouse/semantic-layer
+
+Các endpoint Profiling (Metadata-only + Microsoft Presidio PII redaction):
+- Profile toàn bộ các bảng: http://localhost:8000/api/v1/profiling
+- Profile một bảng cụ thể (ví dụ `customers`): http://localhost:8000/api/v1/profiling/customers
+- Kích hoạt profile qua `POST`: `POST /api/v1/profiling/run` với body `{"table_name": "orders", "sample_size": 150}`
+
+Chạy bộ unit test & kiểm tra bảo mật chống rò rỉ PII:
+
+```bash
+docker compose exec backend pytest -v
+```

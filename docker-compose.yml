@@ -34,6 +34,7 @@ services:
       - "${BACKEND_PORT:-8000}:8000"
     volumes:
       - ./backend/app:/app/app
+      - ./backend/tests:/app/tests:ro
       - ./data:/app/data
       - ./semantic_layer:/app/semantic_layer:ro
     depends_on:

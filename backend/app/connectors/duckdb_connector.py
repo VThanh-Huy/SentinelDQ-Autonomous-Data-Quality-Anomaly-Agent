@@ -1,5 +1,6 @@
 from contextlib import contextmanager
 from datetime import date, datetime
+import math
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -11,6 +12,23 @@ from app.connectors.base import BaseWarehouseConnector, ColumnMeta, TableMeta
 
 def _quote_ident(identifier: str) -> str:
     return '"' + identifier.replace('"', '""') + '"'
+
+
+def _safe_float(value: Any) -> float | None:
+    if value is None:
+        return None
+    f = float(value)
+    if not math.isfinite(f):
+        return None
+    return round(f, 6)
+
+
+def _safe_iso(value: Any) -> str | None:
+    if value is None:
+        return None
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    return str(value)
 
 
 class DuckDBConnector(BaseWarehouseConnector):
@@ -142,3 +160,81 @@ class DuckDBConnector(BaseWarehouseConnector):
             if isinstance(value, (datetime, date)):
                 return value.isoformat()
             return str(value)
+
+    def get_column_basic_stats(self, table_name: str, column_name: str) -> dict[str, int]:
+        with self._connect_readonly() as conn:
+            valid_table = self._validate_table(conn, table_name)
+            valid_col = self._validate_column(conn, valid_table, column_name)
+            q_schema = _quote_ident(self.schema_name)
+            q_table = _quote_ident(valid_table)
+            q_col = _quote_ident(valid_col)
+            total_count, non_null_count, distinct_count = conn.execute(
+                f"""
+                SELECT
+                    COUNT(*),
+                    COUNT({q_col}),
+                    COUNT(DISTINCT {q_col})
+                FROM {q_schema}.{q_table}
+                """
+            ).fetchone()
+            return {
+                "total_count": int(total_count),
+                "non_null_count": int(non_null_count),
+                "distinct_count": int(distinct_count),
+            }
+
+    def get_numeric_stats(self, table_name: str, column_name: str) -> dict[str, float | None]:
+        with self._connect_readonly() as conn:
+            valid_table = self._validate_table(conn, table_name)
+            valid_col = self._validate_column(conn, valid_table, column_name)
+            q_schema = _quote_ident(self.schema_name)
+            q_table = _quote_ident(valid_table)
+            q_col = _quote_ident(valid_col)
+            row = conn.execute(
+                f"""
+                SELECT
+                    MIN({q_col}),
+                    MAX({q_col}),
+                    AVG({q_col}),
+                    STDDEV_SAMP({q_col}),
+                    QUANTILE_CONT({q_col}, 0.05),
+                    QUANTILE_CONT({q_col}, 0.50),
+                    QUANTILE_CONT({q_col}, 0.95)
+                FROM {q_schema}.{q_table}
+                WHERE {q_col} IS NOT NULL
+                """
+            ).fetchone()
+            return {
+                "min": _safe_float(row[0]),
+                "max": _safe_float(row[1]),
+                "mean": _safe_float(row[2]),
+                "stddev": _safe_float(row[3]),
+                "p05": _safe_float(row[4]),
+                "p50": _safe_float(row[5]),
+                "p95": _safe_float(row[6]),
+            }
+
+    def get_date_stats(self, table_name: str, column_name: str) -> dict[str, str | None]:
+        with self._connect_readonly() as conn:
+            valid_table = self._validate_table(conn, table_name)
+            valid_col = self._validate_column(conn, valid_table, column_name)
+            q_schema = _quote_ident(self.schema_name)
+            q_table = _quote_ident(valid_table)
+            q_col = _quote_ident(valid_col)
+            min_val, max_val = conn.execute(
+                f"SELECT MIN({q_col}), MAX({q_col}) FROM {q_schema}.{q_table} WHERE {q_col} IS NOT NULL"
+            ).fetchone()
+            return {"min": _safe_iso(min_val), "max": _safe_iso(max_val)}
+
+    def sample_column_values(self, table_name: str, column_name: str, limit: int = 100) -> list[Any]:
+        with self._connect_readonly() as conn:
+            valid_table = self._validate_table(conn, table_name)
+            valid_col = self._validate_column(conn, valid_table, column_name)
+            q_schema = _quote_ident(self.schema_name)
+            q_table = _quote_ident(valid_table)
+            q_col = _quote_ident(valid_col)
+            rows = conn.execute(
+                f"SELECT {q_col} FROM {q_schema}.{q_table} WHERE {q_col} IS NOT NULL LIMIT ?",
+                [int(limit)],
+            ).fetchall()
+            return [r[0] for r in rows]
