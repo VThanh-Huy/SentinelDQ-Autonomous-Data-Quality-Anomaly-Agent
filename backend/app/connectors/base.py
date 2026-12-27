@@ -53,3 +53,7 @@ class BaseWarehouseConnector(ABC):
     @abstractmethod
     def sample_column_values(self, table_name: str, column_name: str, limit: int = 100) -> list[Any]:
         """Return non-null sample values from a column for local in-memory PII scanning."""
+
+    @abstractmethod
+    def explain_query(self, sql: str) -> list[str]:
+        """Run EXPLAIN on a validated read-only SQL query and return plan lines."""

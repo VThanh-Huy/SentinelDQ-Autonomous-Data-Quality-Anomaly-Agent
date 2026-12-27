@@ -238,3 +238,15 @@ class DuckDBConnector(BaseWarehouseConnector):
                 [int(limit)],
             ).fetchall()
             return [r[0] for r in rows]
+
+    def explain_query(self, sql: str) -> list[str]:
+        with self._connect_readonly() as conn:
+            rows = conn.execute(f"EXPLAIN {sql}").fetchall()
+            plan_lines: list[str] = []
+            for row in rows:
+                text_block = "\n".join(str(cell) for cell in row if cell is not None)
+                for line in text_block.splitlines():
+                    stripped = line.strip()
+                    if stripped:
+                        plan_lines.append(stripped)
+            return plan_lines

@@ -81,3 +81,9 @@ Chạy bộ unit test & kiểm tra bảo mật chống rò rỉ PII:
 ```bash
 docker compose exec backend pytest -v
 ```
+
+### Kiểm tra Lớp Guardrails xác định (SQL AST + RBAC/RLS + Cost Check)
+
+- Xem cấu hình phân quyền RBAC/RLS & danh sách lệnh/hàm bị cấm: http://localhost:8000/api/v1/guardrails/policies
+- Kiểm tra an toàn một câu SQL (không thực thi): `POST /api/v1/guardrails/validate` với body `{"sql": "SELECT COUNT(*) FROM orders WHERE ord_amt < 0", "role": "steward"}`
+- Thực thi truy vấn chỉ đọc qua cổng bảo vệ Guardrails (trả về `403` nếu vi phạm): `POST /api/v1/guardrails/query`
