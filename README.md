@@ -31,7 +31,42 @@ AI Agent tự động khảo sát, đề xuất quy tắc chất lượng dữ l
 
 ```bash
 cp .env.example .env
-# điền LLM_API_KEY vào .env
+# điền LLM_API_KEY vào .env khi cần gọi LLM
 ```
 
-Môi trường Docker (docker-compose, Dockerfile) sẽ được bổ sung theo Giai đoạn 1 của Guide.md.
+Khởi động môi trường Docker (PostgreSQL + `pgvector` và FastAPI backend):
+
+```bash
+# Chạy đầy đủ Postgres + Backend
+docker compose up -d --build
+
+# Hoặc chỉ chạy PostgreSQL + pgvector
+docker compose up -d postgres
+```
+
+Kiểm tra sau khi khởi động:
+- Health check (kèm kiểm tra kết nối Postgres & extension `pgvector`): http://localhost:8000/health
+- Tài liệu API (Swagger UI): http://localhost:8000/docs
+
+Dừng container:
+
+```bash
+# Dừng và giữ nguyên dữ liệu DB
+docker compose down
+
+# Dừng và xoá volume dữ liệu DB (reset hoàn toàn)
+docker compose down -v
+```
+
+### Khởi tạo dữ liệu thử nghiệm (DuckDB) & Semantic Layer
+
+Sau khi container `backend` đã chạy, tạo kho dữ liệu DuckDB giả lập (6 bảng có quan hệ kèm lỗi chất lượng dữ liệu có chủ đích):
+
+```bash
+docker compose exec backend python -m app.connectors.seed
+```
+
+Các endpoint tra cứu kho dữ liệu & Semantic Layer:
+- Danh sách bảng kèm metadata & SLA freshness: http://localhost:8000/api/v1/warehouse/tables
+- Schema chi tiết một bảng (ví dụ `orders`): http://localhost:8000/api/v1/warehouse/tables/orders/schema
+- Toàn bộ Semantic Layer YAML (JSON): http://localhost:8000/api/v1/warehouse/semantic-layer

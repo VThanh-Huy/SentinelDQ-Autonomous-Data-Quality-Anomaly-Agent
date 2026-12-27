@@ -1,0 +1,524 @@
+version: "1.0"
+domain: "enterprise_ecommerce"
+warehouse: "warehouse.duckdb"
+description: "Semantic layer defining core e-commerce tables, abbreviated columns, PII flags, freshness SLAs, and canonical business metrics for SentinelDQ."
+
+tables:
+  customers:
+    display_name: "Customers"
+    description: "Master customer dimension table containing profile, contact, and segmentation attributes."
+    layer: "core"
+    owner: "crm_data_team"
+    primary_key: ["cust_id"]
+    freshness:
+      timestamp_column: "upd_ts"
+      max_delay_hours: 24
+    upstream_tables: []
+    columns:
+      cust_id:
+        full_name: "customer_id"
+        description: "Unique identifier of the customer."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: true
+        pii: false
+      full_nm:
+        full_name: "full_name"
+        description: "Customer full legal or display name."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: false
+        pii: true
+        pii_type: "PERSON"
+      c_eml:
+        full_name: "customer_email"
+        description: "Primary contact email address of the customer."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: false
+        pii: true
+        pii_type: "EMAIL_ADDRESS"
+        format: "email"
+      c_phn:
+        full_name: "customer_phone"
+        description: "Primary contact phone number in international format."
+        data_type: "VARCHAR"
+        nullable: true
+        unique: false
+        pii: true
+        pii_type: "PHONE_NUMBER"
+      seg_cd:
+        full_name: "segment_code"
+        description: "Customer tier/segment classification."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: false
+        pii: false
+        allowed_values: ["RETAIL", "SMB", "ENTERPRISE", "VIP"]
+      ctry_cd:
+        full_name: "country_code"
+        description: "ISO 3166-1 alpha-2 country code of customer billing address."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: false
+        pii: false
+        allowed_values: ["VN", "US", "SG", "JP", "GB"]
+      reg_dt:
+        full_name: "registration_date"
+        description: "Date when the customer registered (expected ISO YYYY-MM-DD)."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: false
+        pii: false
+        format: "iso_date"
+      upd_ts:
+        full_name: "updated_timestamp"
+        description: "Last record update timestamp (UTC)."
+        data_type: "TIMESTAMP"
+        nullable: false
+        unique: false
+        pii: false
+
+  products:
+    display_name: "Products"
+    description: "Product catalog dimension table with pricing, unit cost, and active status."
+    layer: "core"
+    owner: "catalog_data_team"
+    primary_key: ["prod_id"]
+    freshness:
+      timestamp_column: "upd_ts"
+      max_delay_hours: 24
+    upstream_tables: []
+    columns:
+      prod_id:
+        full_name: "product_id"
+        description: "Unique identifier of the product."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: true
+        pii: false
+      sku_cd:
+        full_name: "sku_code"
+        description: "Stock keeping unit code (expected unique across catalog)."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: true
+        pii: false
+      prod_nm:
+        full_name: "product_name"
+        description: "Commercial display name of the product."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: false
+        pii: false
+      cat_cd:
+        full_name: "category_code"
+        description: "Top-level product category code."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: false
+        pii: false
+        allowed_values: ["ELECTRONICS", "APPAREL", "HOME", "BEAUTY", "SPORTS", "BOOKS"]
+      unit_prc:
+        full_name: "unit_price"
+        description: "Listed unit selling price (USD). Must be strictly positive."
+        data_type: "DOUBLE"
+        nullable: false
+        unique: false
+        pii: false
+        min_value: 0.01
+      cost_amt:
+        full_name: "cost_amount"
+        description: "Unit cost of goods sold (USD). Must be strictly positive."
+        data_type: "DOUBLE"
+        nullable: false
+        unique: false
+        pii: false
+        min_value: 0.01
+      is_actv:
+        full_name: "is_active"
+        description: "Whether the product is currently active for sale."
+        data_type: "BOOLEAN"
+        nullable: false
+        unique: false
+        pii: false
+      upd_ts:
+        full_name: "updated_timestamp"
+        description: "Last record update timestamp (UTC)."
+        data_type: "TIMESTAMP"
+        nullable: false
+        unique: false
+        pii: false
+
+  orders:
+    display_name: "Orders"
+    description: "Transactional orders table recording customer purchases, discounts, and order status."
+    layer: "core"
+    owner: "commerce_data_team"
+    primary_key: ["ord_id"]
+    partition_column: "ord_dt"
+    freshness:
+      timestamp_column: "upd_ts"
+      max_delay_hours: 24
+    upstream_tables: ["customers", "products"]
+    columns:
+      ord_id:
+        full_name: "order_id"
+        description: "Unique identifier of the order."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: true
+        pii: false
+      cust_id:
+        full_name: "customer_id"
+        description: "Foreign key referencing customers.cust_id."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: false
+        pii: false
+        references: "customers.cust_id"
+      prod_id:
+        full_name: "product_id"
+        description: "Foreign key referencing products.prod_id."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: false
+        pii: false
+        references: "products.prod_id"
+      ord_dt:
+        full_name: "order_date"
+        description: "Business date when the order was placed."
+        data_type: "DATE"
+        nullable: false
+        unique: false
+        pii: false
+      qty:
+        full_name: "quantity"
+        description: "Number of units ordered. Must be at least 1."
+        data_type: "INTEGER"
+        nullable: false
+        unique: false
+        pii: false
+        min_value: 1
+      ord_amt:
+        full_name: "order_amount"
+        description: "Gross order value before discounts (USD). Must be positive."
+        data_type: "DOUBLE"
+        nullable: false
+        unique: false
+        pii: false
+        min_value: 0.01
+      disc_amt:
+        full_name: "discount_amount"
+        description: "Total discount applied to the order (USD). Must be >= 0 and <= order_amount."
+        data_type: "DOUBLE"
+        nullable: false
+        unique: false
+        pii: false
+        min_value: 0.0
+      ord_sts:
+        full_name: "order_status"
+        description: "Current fulfillment lifecycle status of the order."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: false
+        pii: false
+        allowed_values: ["PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED", "REFUNDED"]
+      chnl_cd:
+        full_name: "channel_code"
+        description: "Sales channel through which the order was placed."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: false
+        pii: false
+        allowed_values: ["WEB", "MOBILE_APP", "STORE", "PARTNER"]
+      upd_ts:
+        full_name: "updated_timestamp"
+        description: "Last record update timestamp (UTC)."
+        data_type: "TIMESTAMP"
+        nullable: false
+        unique: false
+        pii: false
+
+  payments:
+    display_name: "Payments"
+    description: "Payment transactions linked to customer orders, including method, status, and card references."
+    layer: "core"
+    owner: "finance_data_team"
+    primary_key: ["pmt_id"]
+    partition_column: "pmt_dt"
+    freshness:
+      timestamp_column: "upd_ts"
+      max_delay_hours: 24
+    upstream_tables: ["orders"]
+    columns:
+      pmt_id:
+        full_name: "payment_id"
+        description: "Unique identifier of the payment transaction."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: true
+        pii: false
+      ord_id:
+        full_name: "order_id"
+        description: "Foreign key referencing orders.ord_id."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: false
+        pii: false
+        references: "orders.ord_id"
+      pmt_dt:
+        full_name: "payment_date"
+        description: "Date when the payment transaction was processed."
+        data_type: "DATE"
+        nullable: false
+        unique: false
+        pii: false
+      pmt_amt:
+        full_name: "payment_amount"
+        description: "Amount captured or attempted (USD). Must be positive."
+        data_type: "DOUBLE"
+        nullable: false
+        unique: false
+        pii: false
+        min_value: 0.01
+      pmt_mthd:
+        full_name: "payment_method"
+        description: "Payment instrument used."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: false
+        pii: false
+        allowed_values: ["CARD", "BANK_TRANSFER", "E_WALLET", "COD"]
+      pmt_sts:
+        full_name: "payment_status"
+        description: "Outcome status of the payment transaction."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: false
+        pii: false
+        allowed_values: ["SUCCEEDED", "FAILED", "PENDING", "REFUNDED"]
+      card_ref:
+        full_name: "card_reference"
+        description: "Masked card reference (expected ****-****-****-XXXX; must not contain raw PAN)."
+        data_type: "VARCHAR"
+        nullable: true
+        unique: false
+        pii: true
+        pii_type: "CREDIT_CARD"
+      bill_eml:
+        full_name: "billing_email"
+        description: "Email address used for payment receipt notification."
+        data_type: "VARCHAR"
+        nullable: true
+        unique: false
+        pii: true
+        pii_type: "EMAIL_ADDRESS"
+        format: "email"
+      upd_ts:
+        full_name: "updated_timestamp"
+        description: "Last record update timestamp (UTC)."
+        data_type: "TIMESTAMP"
+        nullable: false
+        unique: false
+        pii: false
+
+  shipments:
+    display_name: "Shipments"
+    description: "Logistics and fulfillment shipment records linked to orders."
+    layer: "core"
+    owner: "logistics_data_team"
+    primary_key: ["shp_id"]
+    freshness:
+      timestamp_column: "upd_ts"
+      max_delay_hours: 24
+    upstream_tables: ["orders"]
+    columns:
+      shp_id:
+        full_name: "shipment_id"
+        description: "Unique identifier of the shipment."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: true
+        pii: false
+      ord_id:
+        full_name: "order_id"
+        description: "Foreign key referencing orders.ord_id."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: false
+        pii: false
+        references: "orders.ord_id"
+      carr_cd:
+        full_name: "carrier_code"
+        description: "Shipping carrier code."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: false
+        pii: false
+        allowed_values: ["DHL", "FEDEX", "GHTK", "GHN", "UPS"]
+      shp_dt:
+        full_name: "shipped_date"
+        description: "Date when the parcel was handed to the carrier (expected ISO YYYY-MM-DD)."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: false
+        pii: false
+        format: "iso_date"
+      dlv_dt:
+        full_name: "delivered_date"
+        description: "Date when the parcel was delivered (expected ISO YYYY-MM-DD; null if in transit)."
+        data_type: "VARCHAR"
+        nullable: true
+        unique: false
+        pii: false
+        format: "iso_date"
+      shp_sts:
+        full_name: "shipment_status"
+        description: "Current carrier delivery status."
+        data_type: "VARCHAR"
+        nullable: false
+        unique: false
+        pii: false
+        allowed_values: ["LABEL_CREATED", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERED", "RETURNED"]
+      rcpt_phn:
+        full_name: "recipient_phone"
+        description: "Recipient phone number provided to carrier."
+        data_type: "VARCHAR"
+        nullable: true
+        unique: false
+        pii: true
+        pii_type: "PHONE_NUMBER"
+      upd_ts:
+        full_name: "updated_timestamp"
+        description: "Last record update timestamp (UTC)."
+        data_type: "TIMESTAMP"
+        nullable: false
+        unique: false
+        pii: false
+
+  fact_revenue:
+    display_name: "Daily Revenue Fact"
+    description: "Daily aggregated revenue and operational health mart derived from orders and payments."
+    layer: "mart"
+    owner: "bi_analytics_team"
+    primary_key: ["rev_dt"]
+    partition_column: "rev_dt"
+    freshness:
+      timestamp_column: "upd_ts"
+      max_delay_hours: 24
+    upstream_tables: ["orders", "payments"]
+    columns:
+      rev_dt:
+        full_name: "revenue_date"
+        description: "Daily grain calendar date."
+        data_type: "DATE"
+        nullable: false
+        unique: true
+        pii: false
+      ord_cnt:
+        full_name: "order_count"
+        description: "Total orders placed on revenue_date."
+        data_type: "INTEGER"
+        nullable: false
+        unique: false
+        pii: false
+        min_value: 0
+      gmv_amt:
+        full_name: "gmv_amount"
+        description: "Gross Merchandise Value (sum of gross order amounts, USD)."
+        data_type: "DOUBLE"
+        nullable: false
+        unique: false
+        pii: false
+        min_value: 0.0
+      disc_tot:
+        full_name: "discount_total"
+        description: "Total discounts granted on revenue_date (USD)."
+        data_type: "DOUBLE"
+        nullable: false
+        unique: false
+        pii: false
+        min_value: 0.0
+      net_rev:
+        full_name: "net_revenue"
+        description: "Net revenue after discounts and refunds (USD)."
+        data_type: "DOUBLE"
+        nullable: false
+        unique: false
+        pii: false
+        min_value: 0.0
+      rfnd_amt:
+        full_name: "refund_amount"
+        description: "Total refunded amount on revenue_date (USD)."
+        data_type: "DOUBLE"
+        nullable: false
+        unique: false
+        pii: false
+        min_value: 0.0
+      pmt_succ_rt:
+        full_name: "payment_success_rate"
+        description: "Ratio of succeeded payments to total payment attempts (0.0 to 1.0)."
+        data_type: "DOUBLE"
+        nullable: false
+        unique: false
+        pii: false
+        min_value: 0.0
+        max_value: 1.0
+      null_cust_rt:
+        full_name: "null_customer_rate"
+        description: "Ratio of orders with missing customer_id (0.0 to 1.0)."
+        data_type: "DOUBLE"
+        nullable: false
+        unique: false
+        pii: false
+        min_value: 0.0
+        max_value: 1.0
+      upd_ts:
+        full_name: "updated_timestamp"
+        description: "Last ETL load timestamp (UTC)."
+        data_type: "TIMESTAMP"
+        nullable: false
+        unique: false
+        pii: false
+
+metrics:
+  - name: "gmv"
+    display_name: "Gross Merchandise Value (GMV)"
+    description: "Total gross value of all non-cancelled orders before discounts and refunds."
+    owner: "finance_data_team"
+    source_tables: ["orders"]
+    sql_expression: "SUM(CASE WHEN ord_sts != 'CANCELLED' THEN ord_amt ELSE 0 END)"
+    unit: "USD"
+
+  - name: "net_revenue"
+    display_name: "Net Revenue"
+    description: "Total revenue retained after deducting discounts and refunds."
+    owner: "finance_data_team"
+    source_tables: ["fact_revenue"]
+    sql_expression: "SUM(gmv_amt - disc_tot - rfnd_amt)"
+    unit: "USD"
+
+  - name: "aov"
+    display_name: "Average Order Value (AOV)"
+    description: "Average gross order amount across valid orders."
+    owner: "commerce_data_team"
+    source_tables: ["orders"]
+    sql_expression: "AVG(ord_amt)"
+    unit: "USD"
+
+  - name: "payment_success_rate"
+    display_name: "Payment Success Rate"
+    description: "Proportion of payment transactions that completed with status SUCCEEDED."
+    owner: "finance_data_team"
+    source_tables: ["payments"]
+    sql_expression: "SUM(CASE WHEN pmt_sts = 'SUCCEEDED' THEN 1.0 ELSE 0.0 END) / NULLIF(COUNT(*), 0)"
+    unit: "ratio"
+
+  - name: "refund_rate"
+    display_name: "Refund Rate"
+    description: "Ratio of refunded amount to total GMV."
+    owner: "bi_analytics_team"
+    source_tables: ["fact_revenue"]
+    sql_expression: "SUM(rfnd_amt) / NULLIF(SUM(gmv_amt), 0)"
+    unit: "ratio"
